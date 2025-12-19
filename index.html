@@ -1,0 +1,1231 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>JSON → Excel（数组导出）</title>
+  <style>
+    :root{
+      --bg:#0b1020;
+      --panel:#0f1730;
+      --panel2:#0c1328;
+      --text:#e7ecff;
+      --muted:#a9b2d6;
+      --border:rgba(255,255,255,.10);
+      --border2:rgba(255,255,255,.16);
+      --primary:#7c3aed;
+      --primary2:#9f67ff;
+      --good:#22c55e;
+      --bad:#ef4444;
+      --warn:#f59e0b;
+      --shadow: 0 14px 40px rgba(0,0,0,.35);
+      --radius: 16px;
+      --radius2: 12px;
+      --font: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", "Apple Color Emoji","Segoe UI Emoji";
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:var(--font);
+      color:var(--text);
+      color-scheme: dark;
+      background:
+        radial-gradient(900px 420px at 20% -10%, rgba(124,58,237,.40), transparent 60%),
+        radial-gradient(900px 420px at 80% -10%, rgba(96,165,250,.25), transparent 60%),
+        radial-gradient(700px 420px at 50% 110%, rgba(34,197,94,.10), transparent 60%),
+        linear-gradient(180deg, var(--bg), #070b17 70%);
+      min-height:100vh;
+    }
+    a{color:inherit}
+    .wrap{
+      max-width: 100vw;
+      margin: 28px auto;
+      padding: 0 18px 34px;
+    }
+    header{
+      display:flex;
+      align-items:flex-end;
+      justify-content:space-between;
+      gap:18px;
+      margin-bottom: 18px;
+    }
+    .title{
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+    }
+    h1{
+      margin:0;
+      letter-spacing:.2px;
+      font-size: 22px;
+      font-weight: 760;
+    }
+    .subtitle{
+      margin:0;
+      color:var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .badge{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding: 8px 12px;
+      border:1px solid var(--border);
+      background: rgba(255,255,255,.03);
+      border-radius: 999px;
+      box-shadow: 0 6px 18px rgba(0,0,0,.18);
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .grid{
+      display:grid;
+      grid-template-columns: 1.15fr .85fr;
+      gap: 14px;
+    }
+    @media (max-width: 980px){
+      .grid{grid-template-columns: 1fr; }
+      header{align-items:flex-start; flex-direction:column;}
+    }
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.02));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .cardHead{
+      padding: 14px 16px;
+      border-bottom:1px solid var(--border);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      background: rgba(0,0,0,.14);
+    }
+    .cardHead h2{
+      margin:0;
+      font-size: 14px;
+      font-weight: 720;
+      letter-spacing:.2px;
+    }
+    .cardBody{ padding: 16px; }
+    .drop{
+      border: 1px dashed rgba(255,255,255,.22);
+      border-radius: var(--radius2);
+      padding: 16px;
+      background: rgba(0,0,0,.14);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 12px;
+    }
+    .dropLeft{
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+      min-width: 0;
+    }
+    .dropTitle{
+      font-size: 13px;
+      font-weight: 680;
+      margin:0;
+    }
+    .dropDesc{
+      font-size: 12px;
+      margin:0;
+      color:var(--muted);
+      line-height: 1.5;
+    }
+    .btnRow{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+    }
+    button{
+      appearance:none;
+      border:1px solid var(--border2);
+      background: rgba(255,255,255,.045);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 12px;
+      font-weight: 700;
+      letter-spacing:.2px;
+      cursor:pointer;
+      transition: transform .06s ease, background .15s ease, border-color .15s ease;
+      user-select:none;
+    }
+    button:hover{ background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.24); }
+    button:active{ transform: translateY(1px); }
+    button.primary{
+      border-color: rgba(124,58,237,.75);
+      background: linear-gradient(180deg, rgba(124,58,237,.92), rgba(124,58,237,.78));
+    }
+    button.primary:hover{
+      background: linear-gradient(180deg, rgba(159,103,255,.98), rgba(124,58,237,.82));
+    }
+    button.danger{
+      border-color: rgba(239,68,68,.55);
+      background: rgba(239,68,68,.10);
+    }
+    button:disabled{
+      opacity:.45;
+      cursor:not-allowed;
+      transform:none;
+    }
+    .meta{
+      display:grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    @media (max-width: 560px){
+      .meta{grid-template-columns: 1fr;}
+    }
+    .pill{
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: rgba(0,0,0,.14);
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+      min-width:0;
+    }
+    .pill .k{
+      color:var(--muted);
+      font-size: 12px;
+    }
+    .pill .v{
+      font-size: 13px;
+      font-weight: 740;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .status{
+      margin-top: 12px;
+      font-size: 12px;
+      line-height: 1.5;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border:1px solid var(--border);
+      background: rgba(0,0,0,.14);
+      color: var(--muted);
+    }
+    .status.good{ border-color: rgba(34,197,94,.35); color: rgba(198,255,221,.92); background: rgba(34,197,94,.08); }
+    .status.bad{ border-color: rgba(239,68,68,.38); color: rgba(255,210,210,.92); background: rgba(239,68,68,.08); }
+    .status.warn{ border-color: rgba(245,158,11,.35); color: rgba(255,237,197,.92); background: rgba(245,158,11,.08); }
+    .fieldsTop{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      flex-wrap:wrap;
+      margin-bottom: 12px;
+    }
+    .search{
+      flex: 1 1 260px;
+      display:flex;
+      gap: 10px;
+      align-items:center;
+      min-width: 240px;
+    }
+    input[type="text"], input[type="number"]{
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border:1px solid var(--border2);
+      background: rgba(0,0,0,.18);
+      color: var(--text);
+      outline:none;
+    }
+    input[type="text"]::placeholder{color: rgba(169,178,214,.75);}
+    select{
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border:1px solid var(--border2);
+      background: rgba(15,23,48,.85);
+      color: var(--text);
+      outline:none;
+    }
+    select option{
+      background: #0f1730;
+      color: #e7ecff;
+    }
+    textarea{
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border:1px solid var(--border2);
+      background: rgba(0,0,0,.18);
+      color: var(--text);
+      outline:none;
+      resize: vertical;
+      min-height: 160px;
+      line-height: 1.5;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    textarea::placeholder{color: rgba(169,178,214,.75);}
+    .inputBox{
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius2);
+      background: rgba(0,0,0,.14);
+      padding: 12px;
+    }
+    .inputTop{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 10px;
+      flex-wrap:wrap;
+      margin-bottom: 10px;
+    }
+    .inputTop .left{
+      display:flex;
+      flex-direction:column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .inputTop .left .t{
+      font-size: 13px;
+      font-weight: 680;
+      margin:0;
+    }
+    .inputTop .left .d{
+      font-size: 12px;
+      margin:0;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .smallBtns{ display:flex; gap:10px; flex-wrap:wrap; }
+    .fieldList{
+      border:1px solid var(--border);
+      border-radius: var(--radius2);
+      background: rgba(0,0,0,.12);
+      overflow:hidden;
+      max-height: 420px;
+      overflow:auto;
+    }
+    .fieldItem{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      padding: 10px 12px;
+      border-bottom:1px solid rgba(255,255,255,.06);
+    }
+    .fieldItem:last-child{border-bottom:none;}
+    .fieldLeft{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      min-width:0;
+    }
+    .fieldName{
+      font-size: 13px;
+      font-weight: 700;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .fieldHint{
+      font-size: 12px;
+      color: var(--muted);
+      white-space:nowrap;
+    }
+    label{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      cursor:pointer;
+      user-select:none;
+      min-width:0;
+    }
+    input[type="checkbox"]{
+      width: 18px; height: 18px;
+      accent-color: var(--primary);
+      cursor:pointer;
+    }
+    .opts{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      align-items:center;
+      margin-top: 12px;
+    }
+    .opt{
+      border:1px solid var(--border);
+      background: rgba(0,0,0,.14);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display:flex;
+      gap:10px;
+      align-items:center;
+      min-width: 240px;
+      flex: 1 1 240px;
+    }
+    .opt .t{
+      font-size: 12px;
+      color: var(--muted);
+      min-width: 96px;
+    }
+    .opt input[type="text"]{ width: 100%; }
+    .opt.scrollX{
+      overflow-x: auto;
+    }
+    .opt.scrollX label{
+      width: 100%;
+      overflow-x: auto;
+      scrollbar-gutter: stable;
+    }
+    .tableWrap{
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius2);
+      overflow: auto;
+      scrollbar-gutter: stable;
+      background: rgba(0,0,0,.12);
+    }
+    table{
+      width: max-content;
+      min-width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    thead{
+      background: rgba(255,255,255,.04);
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    th, td{
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      padding: 10px 10px;
+      text-align:left;
+      vertical-align: top;
+      max-width: 420px;
+      overflow:hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    tbody tr:hover{ background: rgba(255,255,255,.025); }
+    .foot{
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    .mono{ font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+  </style>
+
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <div class="title">
+        <h1>JSON → Excel（自动识别数组）</h1>
+        <p class="subtitle">选择 JSON 文件或直接粘贴 JSON，自动识别其中所有数组，选择要导出的数组并生成 Excel。</p>
+      </div>
+      <div class="badge" id="libBadge">Excel 引擎：加载中…</div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <div class="cardHead">
+          <h2>1) 选择 JSON 文件</h2>
+          <div class="btnRow">
+            <button id="btnClear" class="danger" disabled>清空</button>
+            <button id="btnPick" class="primary">选择文件</button>
+            <input id="fileInput" type="file" accept=".json,application/json" hidden />
+          </div>
+        </div>
+
+        <div class="cardBody">
+          <div class="drop" id="dropZone" role="button" tabindex="0" aria-label="拖拽 JSON 文件到此处">
+            <div class="dropLeft">
+              <p class="dropTitle">拖拽 JSON 文件到这里</p>
+              <p class="dropDesc">或点击右上角“选择文件”。支持自动识别 JSON 中所有数组并导出。</p>
+            </div>
+            <div class="badge" id="fileBadge">未选择文件</div>
+          </div>
+
+          <div class="inputBox">
+            <div class="inputTop">
+              <div class="left">
+                <p class="t">或直接输入 JSON 字符串</p>
+                <p class="d">粘贴完整 JSON，然后点击“解析输入”。输入框内也可按 <span class="mono">Ctrl+Enter</span>。</p>
+              </div>
+              <div class="btnRow">
+                <button id="btnClearText">清空输入</button>
+                <button id="btnParseText" class="primary">解析输入</button>
+              </div>
+            </div>
+            <textarea id="jsonText" placeholder="在此粘贴 JSON 字符串…"></textarea>
+          </div>
+
+          <div class="meta">
+            <div class="pill">
+              <div class="k">解析状态</div>
+              <div class="v" id="parseState">等待文件</div>
+            </div>
+            <div class="pill">
+              <div class="k">数组条数</div>
+              <div class="v" id="rowCount">-</div>
+            </div>
+            <div class="pill">
+              <div class="k">识别字段数</div>
+              <div class="v" id="fieldCount">-</div>
+            </div>
+          </div>
+
+          <div class="status" id="statusBox">提示：若浏览器无法联网，可能加载不到 Excel 引擎（SheetJS）。可稍后按页面提示改为本地引入。</div>
+
+          <div class="tableWrap" id="previewWrap" style="display:none">
+            <table>
+              <thead><tr id="previewHead"></tr></thead>
+              <tbody id="previewBody"></tbody>
+            </table>
+          </div>
+
+          <div class="foot">
+            - 导出规则：每个对象一行；对象/数组会自动转为 JSON 字符串。<br/>
+            - 大文件提示：数据量很大时，预览只展示前 20 行。
+          </div>
+        </div>
+      </section>
+
+      <aside class="card">
+        <div class="cardHead">
+          <h2>2) 选择字段并导出</h2>
+          <div class="btnRow">
+            <button id="btnExport" class="primary" disabled>导出 Excel</button>
+          </div>
+        </div>
+
+        <div class="cardBody">
+          <div class="opts" style="margin-top: 0;">
+            <div class="opt" style="min-width: 100%;">
+              <div class="t">导出数组</div>
+              <select id="arraySelect" disabled>
+                <option value="">等待解析…</option>
+              </select>
+            </div>
+          </div>
+          <div class="status" id="arrayInfo" style="margin-top: 10px;">提示：解析完成后，这里会列出 JSON 内所有数组路径。</div>
+
+          <div class="fieldsTop">
+            <div class="search">
+              <input id="fieldSearch" type="text" placeholder="搜索字段名（支持模糊匹配）" disabled />
+            </div>
+            <div class="smallBtns">
+              <button id="btnAll" disabled>全选</button>
+              <button id="btnNone" disabled>全不选</button>
+              <button id="btnInvert" disabled>反选</button>
+            </div>
+          </div>
+
+          <div class="fieldList" id="fieldList">
+            <div class="fieldItem">
+              <div class="fieldLeft">
+                <span class="fieldName" style="color:var(--muted)">等待解析…</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="opts">
+            <div class="opt">
+              <div class="t">文件名</div>
+              <input id="outName" type="text" placeholder="例如：导出结果.xlsx" disabled />
+            </div>
+            <div class="opt">
+              <div class="t">工作表</div>
+              <input id="sheetName" type="text" value="Sheet1" disabled />
+            </div>
+          </div>
+
+          <div class="opts">
+            <div class="opt scrollX" style="min-width: 100%;">
+              <label style="width:100%; justify-content:space-between;">
+                <span>
+                  <span class="fieldName">时间戳（毫秒）自动格式化</span>
+                  <span class="fieldHint">对字段名包含 time/Time/date/Date 且值为 13 位数字时，转为本地时间字符串</span>
+                </span>
+                <input id="fmtTs" type="checkbox" checked disabled />
+              </label>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const els = {
+      libBadge: document.getElementById('libBadge'),
+      btnPick: document.getElementById('btnPick'),
+      btnClear: document.getElementById('btnClear'),
+      fileInput: document.getElementById('fileInput'),
+      dropZone: document.getElementById('dropZone'),
+      fileBadge: document.getElementById('fileBadge'),
+      parseState: document.getElementById('parseState'),
+      rowCount: document.getElementById('rowCount'),
+      fieldCount: document.getElementById('fieldCount'),
+      statusBox: document.getElementById('statusBox'),
+      fieldList: document.getElementById('fieldList'),
+      fieldSearch: document.getElementById('fieldSearch'),
+      btnAll: document.getElementById('btnAll'),
+      btnNone: document.getElementById('btnNone'),
+      btnInvert: document.getElementById('btnInvert'),
+      btnExport: document.getElementById('btnExport'),
+      outName: document.getElementById('outName'),
+      sheetName: document.getElementById('sheetName'),
+      fmtTs: document.getElementById('fmtTs'),
+      previewWrap: document.getElementById('previewWrap'),
+      previewHead: document.getElementById('previewHead'),
+      previewBody: document.getElementById('previewBody'),
+      jsonText: document.getElementById('jsonText'),
+      btnParseText: document.getElementById('btnParseText'),
+      btnClearText: document.getElementById('btnClearText'),
+      arraySelect: document.getElementById('arraySelect'),
+      arrayInfo: document.getElementById('arrayInfo'),
+    };
+
+    let state = {
+      fileName: '',
+      root: null,
+      arrays: [],
+      arraysByPath: new Map(),
+      currentArrayPath: '',
+      list: [],
+      fields: [],
+      selected: new Set(),
+      fieldPresenceCount: new Map(),
+    };
+
+    function setStatus(type, text){
+      els.statusBox.className = 'status' + (type ? ' ' + type : '');
+      els.statusBox.textContent = text;
+    }
+
+    function safeJsonStringify(v){
+      try { return JSON.stringify(v); } catch { return String(v); }
+    }
+
+    function isPlainObject(v){
+      return v !== null && typeof v === 'object' && !Array.isArray(v);
+    }
+
+    function formatMaybeTimestamp(field, value, enabled){
+      if(!enabled) return value;
+      if(typeof value !== 'number') return value;
+      if(!Number.isFinite(value)) return value;
+      const s = String(Math.trunc(value));
+      if(s.length !== 13) return value;
+      const name = String(field || '');
+      if(!/(time|date)/i.test(name)) return value;
+      const d = new Date(value);
+      if(Number.isNaN(d.getTime())) return value;
+      return d.toLocaleString();
+    }
+
+    function normalizeCell(field, value){
+      const fmtTs = els.fmtTs.checked;
+      const v = formatMaybeTimestamp(field, value, fmtTs);
+
+      if(v === null || v === undefined) return '';
+      const t = typeof v;
+      if(t === 'string' || t === 'number' || t === 'boolean') return v;
+      return safeJsonStringify(v);
+    }
+
+    function updateLibBadge(){
+      if(window.XLSX && window.XLSX.utils){
+        els.libBadge.textContent = 'Excel 引擎：SheetJS 已就绪';
+        els.libBadge.style.color = 'rgba(198,255,221,.92)';
+      }else{
+        els.libBadge.textContent = 'Excel 引擎：未加载（需联网或本地引入）';
+        els.libBadge.style.color = 'rgba(255,210,210,.92)';
+      }
+    }
+
+    function setEnabled(enabled){
+      const ids = [
+        'arraySelect',
+        'fieldSearch','btnAll','btnNone','btnInvert',
+        'btnExport','outName','sheetName','fmtTs','btnClear'
+      ];
+      ids.forEach(id => { els[id].disabled = !enabled; });
+    }
+
+    function resetUI(){
+      state = {
+        fileName: '',
+        root: null,
+        arrays: [],
+        arraysByPath: new Map(),
+        currentArrayPath: '',
+        list: [],
+        fields: [],
+        selected: new Set(),
+        fieldPresenceCount: new Map(),
+      };
+
+      els.fileBadge.textContent = '未选择文件';
+      els.parseState.textContent = '等待文件';
+      els.rowCount.textContent = '-';
+      els.fieldCount.textContent = '-';
+      els.outName.value = '';
+      els.sheetName.value = 'Sheet1';
+      els.fieldSearch.value = '';
+      els.jsonText.value = '';
+      els.arraySelect.innerHTML = '<option value="">等待解析…</option>';
+      els.arrayInfo.textContent = '提示：解析完成后，这里会列出 JSON 内所有数组路径。';
+      els.previewWrap.style.display = 'none';
+      els.previewHead.innerHTML = '';
+      els.previewBody.innerHTML = '';
+      renderFieldList();
+      setEnabled(false);
+      setStatus('', '提示：若浏览器无法联网，可能加载不到 Excel 引擎（SheetJS）。可稍后按页面提示改为本地引入。');
+    }
+
+    function computeFields(list){
+      const ordered = [];
+      const seen = new Set();
+      const presence = new Map();
+
+      for(let i=0;i<list.length;i++){
+        const row = list[i];
+        if(!isPlainObject(row)) continue;
+        for(const k of Object.keys(row)){
+          if(!seen.has(k)){
+            seen.add(k);
+            ordered.push(k);
+          }
+          presence.set(k, (presence.get(k) || 0) + 1);
+        }
+      }
+      return { ordered, presence };
+    }
+
+    function computeFieldsFromAnyArray(list){
+      const { ordered, presence } = computeFields(list);
+      if(ordered.length > 0){
+        let objectCount = 0;
+        for(let i=0;i<list.length;i++){
+          if(isPlainObject(list[i])) objectCount++;
+        }
+        return { ordered, presence, isObjectArray: true, objectCount };
+      }
+      const p = new Map();
+      p.set('value', list.length);
+      return { ordered: ['value'], presence: p, isObjectArray: false, objectCount: 0 };
+    }
+
+    function joinPath(base, key){
+      const k = String(key);
+      if(/^[A-Za-z_$][0-9A-Za-z_$]*$/.test(k)) return base + '.' + k;
+      return base + '[' + JSON.stringify(k) + ']';
+    }
+
+    function parsePathPattern(pathPattern){
+      const p = String(pathPattern || '');
+      if(!p.startsWith('$')) throw new Error('数组路径格式错误');
+      const tokens = [];
+      let i = 1;
+      while(i < p.length){
+        const ch = p[i];
+        if(ch === '.'){
+          i++;
+          let j = i;
+          while(j < p.length && /[0-9A-Za-z_$]/.test(p[j])) j++;
+          const key = p.slice(i, j);
+          if(!key) throw new Error('数组路径格式错误');
+          tokens.push({ type: 'prop', key });
+          i = j;
+          continue;
+        }
+        if(p.startsWith('[]', i)){
+          tokens.push({ type: 'each' });
+          i += 2;
+          continue;
+        }
+        if(ch === '['){
+          const end = p.indexOf(']', i);
+          if(end === -1) throw new Error('数组路径格式错误');
+          const inside = p.slice(i + 1, end);
+          let key;
+          try{
+            key = JSON.parse(inside);
+          }catch{
+            key = inside;
+          }
+          tokens.push({ type: 'prop', key: String(key) });
+          i = end + 1;
+          continue;
+        }
+        throw new Error('数组路径格式错误');
+      }
+      return tokens;
+    }
+
+    function evaluateArrayPath(root, pathPattern){
+      const tokens = parsePathPattern(pathPattern);
+      let nodes = [root];
+      for(const t of tokens){
+        if(t.type === 'prop'){
+          const next = [];
+          for(const n of nodes){
+            if(isPlainObject(n) && Object.prototype.hasOwnProperty.call(n, t.key)){
+              next.push(n[t.key]);
+            }
+          }
+          nodes = next;
+          continue;
+        }
+        if(t.type === 'each'){
+          const next = [];
+          for(const n of nodes){
+            if(Array.isArray(n)){
+              for(let i=0;i<n.length;i++) next.push(n[i]);
+            }
+          }
+          nodes = next;
+          continue;
+        }
+      }
+
+      const merged = [];
+      for(const n of nodes){
+        if(Array.isArray(n)){
+          for(let i=0;i<n.length;i++) merged.push(n[i]);
+        }
+      }
+      return merged;
+    }
+
+    function discoverArrayCandidates(root){
+      const candidates = [];
+      const seen = new Set();
+
+      function visit(value, path){
+        if(Array.isArray(value)){
+          if(!seen.has(path)){
+            candidates.push({
+              path,
+            });
+            seen.add(path);
+          }
+
+          for(let i=0;i<value.length;i++){
+            visit(value[i], path + '[]');
+          }
+          return;
+        }
+
+        if(isPlainObject(value)){
+          for(const [k, v] of Object.entries(value)){
+            visit(v, joinPath(path, k));
+          }
+        }
+      }
+
+      visit(root, '$');
+      return candidates;
+    }
+
+    function pickDefaultCandidate(root, candidates){
+      let best = candidates[0] || null;
+      let bestLen = -1;
+      for(const c of candidates){
+        const list = evaluateArrayPath(root, c.path);
+        const len = list.length;
+        if(len > bestLen){
+          best = c;
+          bestLen = len;
+        }
+      }
+      return best;
+    }
+
+    function renderArraySelect(){
+      if(state.arrays.length === 0){
+        els.arraySelect.innerHTML = '<option value="">未发现数组</option>';
+        return;
+      }
+
+      els.arraySelect.innerHTML = state.arrays.map(c => {
+        const label = c.path;
+        const selected = c.path === state.currentArrayPath ? 'selected' : '';
+        return `<option value="${escapeHtml(c.path)}" ${selected}>${escapeHtml(label)}</option>`;
+      }).join('');
+    }
+
+    function applyCandidateByPath(path){
+      const cand = state.arraysByPath.get(path);
+      if(!cand) return;
+
+      state.currentArrayPath = cand.path;
+      const merged = evaluateArrayPath(state.root, cand.path);
+      if(merged.length === 0){
+        state.list = [];
+        state.fields = [];
+        state.fieldPresenceCount = new Map();
+        state.selected = new Set();
+        els.rowCount.textContent = '0';
+        els.fieldCount.textContent = '0';
+        els.arrayInfo.textContent = `当前数组：${cand.path}（未提取到任何数据）`;
+        renderFieldList();
+        renderPreview();
+        syncExportEnabled();
+        return;
+      }
+
+      const info = computeFieldsFromAnyArray(merged);
+      state.list = merged;
+      state.fields = info.ordered;
+      state.fieldPresenceCount = info.presence;
+      state.selected = new Set(state.fields);
+
+      els.rowCount.textContent = String(state.list.length);
+      els.fieldCount.textContent = String(state.fields.length);
+      els.arrayInfo.textContent = `当前数组：${cand.path}（合并后条数=${state.list.length}${info.isObjectArray ? `，对象元素=${info.objectCount}，字段=${state.fields.length}` : `，单列 value`}）`;
+
+      renderFieldList();
+      renderPreview();
+      syncExportEnabled();
+    }
+
+    function renderFieldList(){
+      const q = (els.fieldSearch.value || '').trim().toLowerCase();
+
+      const fields = state.fields
+        .filter(f => !q || f.toLowerCase().includes(q));
+
+      if(!state.fields.length){
+        els.fieldList.innerHTML = `
+          <div class="fieldItem">
+            <div class="fieldLeft">
+              <span class="fieldName" style="color:var(--muted)">等待解析…</span>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if(fields.length === 0){
+        els.fieldList.innerHTML = `
+          <div class="fieldItem">
+            <div class="fieldLeft">
+              <span class="fieldName" style="color:var(--muted)">无匹配字段</span>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const total = state.list.length || 0;
+
+      els.fieldList.innerHTML = fields.map(f => {
+        const checked = state.selected.has(f) ? 'checked' : '';
+        const cnt = state.fieldPresenceCount.get(f) || 0;
+        const hint = total ? `出现 ${cnt}/${total}` : '';
+        return `
+          <div class="fieldItem">
+            <div class="fieldLeft">
+              <label title="${f}">
+                <input type="checkbox" data-field="${encodeURIComponent(f)}" ${checked} />
+                <span class="fieldName">${escapeHtml(f)}</span>
+              </label>
+              <span class="fieldHint">${hint}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      els.fieldList.querySelectorAll('input[type="checkbox"][data-field]').forEach(cb => {
+        cb.addEventListener('change', (e) => {
+          const f = decodeURIComponent(e.target.getAttribute('data-field'));
+          if(e.target.checked) state.selected.add(f);
+          else state.selected.delete(f);
+          syncExportEnabled();
+          renderPreview();
+        });
+      });
+
+      syncExportEnabled();
+    }
+
+    function syncExportEnabled(){
+      const ok = state.list.length > 0 && state.selected.size > 0 && !!(window.XLSX && window.XLSX.utils);
+      els.btnExport.disabled = !ok;
+    }
+
+    function escapeHtml(s){
+      return String(s)
+        .replaceAll('&','&amp;')
+        .replaceAll('<','&lt;')
+        .replaceAll('>','&gt;')
+        .replaceAll('"','&quot;')
+        .replaceAll("'","&#39;");
+    }
+
+    function setFileBadge(name){
+      els.fileBadge.textContent = name ? name : '未选择文件';
+    }
+
+    function guessOutName(inputName){
+      const base = inputName ? inputName.replace(/\.[^.]+$/, '') : '导出结果';
+      return base + '.xlsx';
+    }
+
+    function renderPreview(){
+      const fields = Array.from(state.selected);
+      const previewFields = fields.slice(0, 10);
+      const rows = state.list.slice(0, 20);
+
+      if(rows.length === 0 || previewFields.length === 0){
+        els.previewWrap.style.display = 'none';
+        return;
+      }
+
+      els.previewHead.innerHTML = previewFields.map(f => `<th title="${escapeHtml(f)}">${escapeHtml(f)}</th>`).join('');
+      els.previewBody.innerHTML = rows.map(row => {
+        return `<tr>${previewFields.map(f => {
+          const raw = isPlainObject(row) ? row[f] : (f === 'value' ? row : undefined);
+          const v = normalizeCell(f, raw);
+          return `<td title="${escapeHtml(String(v))}">${escapeHtml(String(v))}</td>`;
+        }).join('')}</tr>`;
+      }).join('');
+
+      els.previewWrap.style.display = '';
+    }
+
+    async function handleJsonText(text, fileName){
+      els.parseState.textContent = '解析中…';
+      setStatus('', '正在解析 JSON 并识别数组…');
+
+      let obj;
+      try{
+        obj = JSON.parse(text);
+      }catch(e){
+        throw new Error('JSON 解析失败：' + (e && e.message ? e.message : '格式错误'));
+      }
+
+      const arrays = discoverArrayCandidates(obj);
+      if(arrays.length === 0){
+        throw new Error('未找到任何数组，无法导出');
+      }
+
+      state.fileName = fileName || '';
+      state.root = obj;
+      state.arrays = arrays;
+      state.arraysByPath = new Map(arrays.map(a => [a.path, a]));
+
+      setFileBadge(fileName || '已载入（无文件名）');
+      els.parseState.textContent = '就绪';
+
+      els.outName.value = guessOutName(fileName || '导出结果.json');
+
+      setEnabled(true);
+      const picked = pickDefaultCandidate(obj, arrays);
+      state.currentArrayPath = picked ? picked.path : arrays[0].path;
+      renderArraySelect();
+      applyCandidateByPath(state.currentArrayPath);
+
+      if(!(window.XLSX && window.XLSX.utils)){
+        els.parseState.textContent = '可预览，但无法导出';
+        setStatus('warn',
+          '解析完成，但 Excel 引擎（SheetJS）未加载。请确保可联网打开此页面，或将 xlsx.full.min.js 下载到本地并在本页面中改为本地引用。'
+        );
+      }else{
+        setStatus('good', '解析完成：已识别数组与字段，可导出 Excel。');
+      }
+    }
+
+    function exportExcel(){
+      if(!(window.XLSX && window.XLSX.utils)){
+        setStatus('bad', 'Excel 引擎未加载，无法导出。');
+        return;
+      }
+      if(!state.list.length){
+        setStatus('bad', '没有数据可导出。');
+        return;
+      }
+      const headers = Array.from(state.selected);
+      if(headers.length === 0){
+        setStatus('bad', '请至少选择一个字段。');
+        return;
+      }
+
+      const aoa = [headers];
+      for(const row of state.list){
+        const outRow = headers.map(h => {
+          const raw = isPlainObject(row) ? row[h] : (h === 'value' ? row : undefined);
+          return normalizeCell(h, raw);
+        });
+        aoa.push(outRow);
+      }
+
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      const wb = XLSX.utils.book_new();
+      const sheetName = (els.sheetName.value || 'Sheet1').trim().slice(0, 31) || 'Sheet1';
+      XLSX.utils.book_append_sheet(wb, ws, sheetName);
+
+      const name = (els.outName.value || guessOutName(state.fileName || '导出结果.json')).trim() || '导出结果.xlsx';
+      XLSX.writeFile(wb, name);
+      setStatus('good', `已生成并下载：${name}`);
+    }
+
+    function readFile(file){
+      return new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onerror = () => reject(new Error('读取文件失败'));
+        fr.onload = () => resolve(String(fr.result || ''));
+        fr.readAsText(file, 'utf-8');
+      });
+    }
+
+    function bindDrop(){
+      const dz = els.dropZone;
+
+      function setOver(on){
+        dz.style.borderColor = on ? 'rgba(159,103,255,.8)' : 'rgba(255,255,255,.22)';
+        dz.style.background = on ? 'rgba(124,58,237,.10)' : 'rgba(0,0,0,.14)';
+      }
+
+      ['dragenter','dragover'].forEach(evt => {
+        dz.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setOver(true);
+        });
+      });
+      ['dragleave','drop'].forEach(evt => {
+        dz.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setOver(false);
+        });
+      });
+
+      dz.addEventListener('drop', async (e) => {
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if(!file) return;
+        await handlePickedFile(file);
+      });
+
+      dz.addEventListener('click', () => els.fileInput.click());
+      dz.addEventListener('keydown', (e) => {
+        if(e.key === 'Enter' || e.key === ' '){
+          e.preventDefault();
+          els.fileInput.click();
+        }
+      });
+    }
+
+    async function handlePickedFile(file){
+      try{
+        setFileBadge(file.name);
+        els.parseState.textContent = '读取中…';
+        setStatus('', '正在读取文件…');
+
+        const text = await readFile(file);
+        await handleJsonText(text, file.name);
+      }catch(err){
+        els.parseState.textContent = '失败';
+        els.rowCount.textContent = '-';
+        els.fieldCount.textContent = '-';
+        setEnabled(false);
+        renderFieldList();
+        renderPreview();
+        setStatus('bad', (err && err.message) ? err.message : '处理失败');
+      }
+    }
+
+    async function handleTextareaJson(){
+      const text = String(els.jsonText.value || '').trim();
+      if(!text){
+        setStatus('bad', '请输入 JSON 字符串后再解析。');
+        return;
+      }
+
+      try{
+        setFileBadge('手动输入');
+        await handleJsonText(text, '手动输入.json');
+      }catch(err){
+        els.parseState.textContent = '失败';
+        els.rowCount.textContent = '-';
+        els.fieldCount.textContent = '-';
+        setEnabled(false);
+        renderFieldList();
+        renderPreview();
+        setStatus('bad', (err && err.message) ? err.message : '处理失败');
+      }
+    }
+
+    // Bind events
+    els.btnPick.addEventListener('click', () => els.fileInput.click());
+    els.fileInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if(!file) return;
+      await handlePickedFile(file);
+      els.fileInput.value = '';
+    });
+
+    els.btnClear.addEventListener('click', () => resetUI());
+
+    els.btnParseText.addEventListener('click', () => handleTextareaJson());
+    els.btnClearText.addEventListener('click', () => { els.jsonText.value = ''; });
+    els.jsonText.addEventListener('keydown', (e) => {
+      if((e.ctrlKey || e.metaKey) && e.key === 'Enter'){
+        e.preventDefault();
+        handleTextareaJson();
+      }
+    });
+
+    els.arraySelect.addEventListener('change', (e) => {
+      const path = String(e.target.value || '');
+      applyCandidateByPath(path);
+    });
+
+    els.fieldSearch.addEventListener('input', () => renderFieldList());
+
+    els.btnAll.addEventListener('click', () => {
+      state.selected = new Set(state.fields);
+      renderFieldList();
+      renderPreview();
+    });
+    els.btnNone.addEventListener('click', () => {
+      state.selected = new Set();
+      renderFieldList();
+      renderPreview();
+    });
+    els.btnInvert.addEventListener('click', () => {
+      const next = new Set();
+      for(const f of state.fields){
+        if(!state.selected.has(f)) next.add(f);
+      }
+      state.selected = next;
+      renderFieldList();
+      renderPreview();
+    });
+
+    els.fmtTs.addEventListener('change', () => renderPreview());
+    els.btnExport.addEventListener('click', () => exportExcel());
+
+    bindDrop();
+    updateLibBadge();
+    window.addEventListener('load', updateLibBadge);
+
+    // initial
+    resetUI();
+  </script>
+</body>
+</html>
